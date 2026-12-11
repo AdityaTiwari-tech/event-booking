@@ -67,3 +67,57 @@ def test_search(client, user_headers, sample_events, filters, expected):
     res = client.get("/api/events/search", params=filters, headers=user_headers)
     assert res.status_code == 200
     assert codes(res) == expected
+def test_admin_can_update_event(client, admin_headers):
+    event_id = create(client, admin_headers).json()["id"]
+    res = client.put(f"/api/events/{event_id}",
+                     json={**EVENT, "name": "Jazz Night"}, headers=admin_headers)
+    assert res.status_code == 200
+    assert res.json()["name"] == "Jazz Night"
+
+
+def test_update_rejects_duplicate_code(client, admin_headers):
+    create(client, admin_headers)
+    event_id = create(client, admin_headers, code="CON-002").json()["id"]
+    res = client.put(f"/api/events/{event_id}", json=EVENT, headers=admin_headers)
+    assert res.status_code == 409
+
+
+def test_admin_can_delete_event(client, admin_headers):
+    event_id = create(client, admin_headers).json()["id"]
+    res = client.delete(f"/api/events/{event_id}", headers=admin_headers)
+    assert res.status_code == 204
+    assert client.get("/api/events", headers=admin_headers).json() == []
+
+
+def test_admin_can_add_seats(client, admin_headers):
+    event_id = create(client, admin_headers).json()["id"]
+    res = client.post(f"/api/events/{event_id}/add-seats",
+                      json={"seats": 50}, headers=admin_headers)
+    assert res.status_code == 200
+    assert res.json()["seats_available"] == 150
+
+
+@pytest.mark.parametrize("seats", [0, -5, 2.5, "10"])
+def test_invalid_seats_are_rejected(client, admin_headers, seats):
+    event_id = create(client, admin_headers).json()["id"]
+    res = client.post(f"/api/events/{event_id}/add-seats",
+                      json={"seats": seats}, headers=admin_headers)
+    assert res.status_code == 422
+
+
+CHANGES = [("PUT", "/api/events/999", EVENT),
+           ("DELETE", "/api/events/999", None),
+           ("POST", "/api/events/999/add-seats", {"seats": 5})]
+
+
+@pytest.mark.parametrize("method, url, body", CHANGES)
+def test_changes_are_admin_only(client, user_headers, method, url, body):
+    res = client.request(method, url, json=body, headers=user_headers)
+    assert res.status_code == 403
+
+
+@pytest.mark.parametrize("method, url, body", CHANGES)
+def test_missing_event(client, admin_headers, method, url, body):
+    res = client.request(method, url, json=body, headers=admin_headers)
+    assert res.status_code == 404
+    assert res.json()["detail"] == "Event not found"
