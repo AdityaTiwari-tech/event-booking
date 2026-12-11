@@ -72,3 +72,49 @@ def test_cannot_delete_booked_event(client, admin_headers, user_headers, event_i
     book(client, user_headers, event_id)
     res = client.delete(f"/api/events/{event_id}", headers=admin_headers)
     assert res.status_code == 409
+def cancel(client, headers, booking_id):
+    return client.post(f"/api/bookings/{booking_id}/cancel", headers=headers)
+
+
+@pytest.fixture
+def booking_id(client, user_headers, event_id):
+    return book(client, user_headers, event_id).json()["id"]
+
+
+def test_owner_can_cancel(client, user_headers, booking_id):
+    res = cancel(client, user_headers, booking_id)
+    assert res.status_code == 200
+    assert res.json()["status"] == "cancelled"
+    assert seats_left(client, user_headers) == 100
+
+
+def test_cannot_cancel_someone_elses_booking(client, admin_headers, booking_id):
+    # Even an admin can't cancel another user's booking.
+    assert cancel(client, admin_headers, booking_id).status_code == 403
+    assert seats_left(client, admin_headers) == 98
+
+
+def test_cannot_cancel_twice(client, user_headers, booking_id):
+    cancel(client, user_headers, booking_id)
+    assert cancel(client, user_headers, booking_id).status_code == 409
+    assert seats_left(client, user_headers) == 100
+
+
+def test_cannot_cancel_after_event_starts(client, admin_headers, user_headers,
+                                          event_id, booking_id):
+    client.put(f"/api/events/{event_id}",
+               json={**EVENT, "starts_at": "2020-01-01T18:00:00Z"},
+               headers=admin_headers)
+    assert cancel(client, user_headers, booking_id).status_code == 409
+    assert my_bookings(client, user_headers)[0]["status"] == "confirmed"
+
+
+def test_cannot_cancel_missing_booking(client, user_headers):
+    res = cancel(client, user_headers, 999)
+    assert res.status_code == 404
+    assert res.json()["detail"] == "Booking not found"
+
+
+def test_cancel_requires_login(client, booking_id):
+    assert cancel(client, None, booking_id).status_code == 401
+    
