@@ -45,6 +45,9 @@ def my_bookings(user: User = Depends(current_user),
     query = (select(Booking).where(Booking.user_id == user.id)
              .order_by(Booking.booked_at.desc()))
     return db.scalars(query).all()
+def ensure_not_started(event: Event) -> None:
+    if event.starts_at <= utc_naive(datetime.now(timezone.utc)):
+        raise HTTPException(409, "This event has already started")
 @router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
 def cancel_booking(booking_id: int,
                    user: User = Depends(current_user),
