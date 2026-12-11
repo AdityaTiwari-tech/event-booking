@@ -14,3 +14,6 @@ def create_token(user_id: int) -> str:
     expires = datetime.now(timezone.utc) + timedelta(hours=2)
     return jwt.encode({"sub": str(user_id), "exp": expires},
                       SECRET_KEY, algorithm="HS256")
+def read_token(token: str) -> int:
+    payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+    return int(payload["sub"])
