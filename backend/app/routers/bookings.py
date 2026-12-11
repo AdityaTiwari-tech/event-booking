@@ -19,8 +19,7 @@ def book_tickets(event_id: int, data: TicketsIn,
                  user: User = Depends(current_user),
                  db: Session = Depends(get_db)):
     event = get_event_or_404(db, event_id)
-    if event.starts_at <= utc_naive(datetime.now(timezone.utc)):
-        raise HTTPException(409, "This event has already started")
+    ensure_not_started(event)
 
     # Check and reduce seats in one statement, so we can never oversell.
     result = db.execute(
@@ -57,8 +56,7 @@ def cancel_booking(booking_id: int,
         raise HTTPException(404, "Booking not found")
     if booking.user_id != user.id:
         raise HTTPException(403, "You can only cancel your own bookings")
-    if booking.event.starts_at <= utc_naive(datetime.now(timezone.utc)):
-        raise HTTPException(409, "This event has already started")
+    ensure_not_started(booking.event)
 
     # Only a confirmed booking can change, so seats are never returned twice.
     result = db.execute(
