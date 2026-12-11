@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
+import { AdminControls } from './AdminControls'
 
 const field = 'rounded-lg bg-slate-800 p-2'
 const button = 'rounded-lg bg-indigo-600 px-4 py-2 font-semibold disabled:bg-slate-700'
@@ -11,7 +12,7 @@ function toQuery(form) {
   return new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()
 }
 
-function EventCard({ event, onBook }) {
+function EventCard({ event, onBook ,children}) {
   const [busy, setBusy] = useState(false)
   const soldOut = event.seats_available === 0
   const started = new Date(event.starts_at) <= new Date()
@@ -47,6 +48,13 @@ export default function EventsPage() {
   const [query, setQuery] = useState('')
   const [message, setMessage] = useState('')
 
+  const [editing, setEditing] = useState(null)
+
+  function done(text){
+    setEditing(null)
+    setMessage(text)
+    load()
+  }
   const load = useCallback(
     () => api(query ? `/events/search?${query}` : '/events')
       .then(setEvents)
@@ -68,6 +76,11 @@ export default function EventsPage() {
 
   return (
     <section className="space-y-6">
+      {isAdmin && <button onClick={() => setEditing({})} className={button}>Add event</button>}
+      {editing && (
+        <EventForm key={editing.id ?? 'new'} event={editing}
+                   onSaved={done} onClose={() => setEditing(null)} />
+      )}
       <form className="flex flex-wrap gap-2"
             onSubmit={(e) => { e.preventDefault(); setQuery(toQuery(e.target)) }}
             onReset={() => setQuery('')}>
@@ -90,7 +103,14 @@ export default function EventsPage() {
       {events?.length === 0 && <p>No upcoming events found.</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {events?.map((event) => <EventCard key={event.id} event={event} onBook={book} />)}
+               {events?.map((event) => (
+          <EventCard key={event.id} event={event} onBook={book}>
+            {isAdmin && (
+              <AdminActions event={event} onDone={done}
+                            onEdit={() => { setEditing(event); window.scrollTo(0, 0) }} />
+            )}
+          </EventCard>
+        ))}
       </div>
     </section>
   )

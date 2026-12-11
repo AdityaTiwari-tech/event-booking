@@ -42,6 +42,7 @@ export default function App() {
             <Route path="/bookings" element={<BookingsPage />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
+          <Route path="/" element={<EventsPage isAdmin={role === 'admin'} />} />
         </main>
       )}
     </BrowserRouter>
