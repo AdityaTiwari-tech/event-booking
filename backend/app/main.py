@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.database import Base, engine
-from app.routers import auth,events
+from app.routers import auth,events,bookings
 
 
 @asynccontextmanager
@@ -16,3 +16,4 @@ app.include_router(auth.router)
 
 
 app.include_router(events.router)
+app.include_router(bookings.router)

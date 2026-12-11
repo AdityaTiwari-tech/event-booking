@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import admin_user
-from app.models import Event
+from app.models import Event,Booking
 from app.schemas import EventIn, EventOut,SeatsIn
 from datetime import datetime, timezone
 from pydantic import AwareDatetime
@@ -92,9 +92,11 @@ def update_event(event_id: int, data: EventIn, db: Session = Depends(get_db)):
 @router.delete("/{event_id}", status_code=204,
                dependencies=[Depends(admin_user)])
 def delete_event(event_id: int, db: Session = Depends(get_db)):
-    db.delete(get_event_or_404(db, event_id))
+    event = get_event_or_404(db, event_id)
+    if db.scalar(select(Booking.id).where(Booking.event_id == event.id).limit(1)):
+        raise HTTPException(409, "Events with bookings cannot be deleted")
+    db.delete(event)
     db.commit()
-
 
 @router.post("/{event_id}/add-seats", response_model=EventOut,
              dependencies=[Depends(admin_user)])

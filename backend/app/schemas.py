@@ -47,3 +47,19 @@ class EventOut(BaseModel):
         return value.replace(tzinfo=timezone.utc)
 class SeatsIn(BaseModel):
     seats: int = Field(ge=1, strict=True)
+class TicketsIn(BaseModel):
+    tickets: int = Field(ge=1, strict=True)
+
+
+class BookingOut(BaseModel):
+    id: int
+    tickets: int
+    total_price: int
+    status: str
+    booked_at: datetime
+    event: EventOut
+
+    @field_validator("booked_at")
+    @classmethod
+    def mark_utc(cls, value):
+        return value.replace(tzinfo=timezone.utc)
