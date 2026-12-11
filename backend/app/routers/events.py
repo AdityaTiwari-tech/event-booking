@@ -13,8 +13,7 @@ from app.dependencies import admin_user, current_user
 router = APIRouter(prefix="/api/events", tags=["events"])
 
 
-@router.post("", response_model=EventOut, status_code=201,
-             dependencies=[Depends(admin_user)])
+
 def commit_event(db: Session) -> None:
     """Save changes, rejecting a duplicate event code."""
     try:
@@ -22,6 +21,8 @@ def commit_event(db: Session) -> None:
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "Event code already exists")
+@router.post("", response_model=EventOut, status_code=201,
+             dependencies=[Depends(admin_user)])
 def create_event(data: EventIn, db: Session = Depends(get_db)):
     event = Event(**data.model_dump())
     db.add(event)
