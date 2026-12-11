@@ -45,3 +45,31 @@ def my_bookings(user: User = Depends(current_user),
     query = (select(Booking).where(Booking.user_id == user.id)
              .order_by(Booking.booked_at.desc()))
     return db.scalars(query).all()
+@router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
+def cancel_booking(booking_id: int,
+                   user: User = Depends(current_user),
+                   db: Session = Depends(get_db)):
+    booking = db.get(Booking, booking_id)
+    if not booking:
+        raise HTTPException(404, "Booking not found")
+    if booking.user_id != user.id:
+        raise HTTPException(403, "You can only cancel your own bookings")
+    if booking.event.starts_at <= utc_naive(datetime.now(timezone.utc)):
+        raise HTTPException(409, "This event has already started")
+
+    # Only a confirmed booking can change, so seats are never returned twice.
+    result = db.execute(
+        update(Booking)
+        .where(Booking.id == booking_id, Booking.status == "confirmed")
+        .values(status="cancelled")
+    )
+    if result.rowcount == 0:
+        raise HTTPException(409, "Booking is already cancelled")
+
+    db.execute(
+        update(Event)
+        .where(Event.id == booking.event_id)
+        .values(seats_available=Event.seats_available + booking.tickets)
+    )
+    db.commit()
+    return booking
