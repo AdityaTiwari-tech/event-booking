@@ -45,5 +45,5 @@ class EventOut(BaseModel):
     @classmethod
     def mark_utc(cls, value):
         return value.replace(tzinfo=timezone.utc)
-    class SeatsIn(BaseModel):
+class SeatsIn(BaseModel):
     seats: int = Field(ge=1, strict=True)
