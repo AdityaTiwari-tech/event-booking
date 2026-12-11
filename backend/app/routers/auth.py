@@ -30,4 +30,5 @@ def login(data: Credentials, db: Session = Depends(get_db)):
     user = find_user(db, data.email)
     if not user or not password_hasher.verify(data.password, user.password_hash):
         raise HTTPException(401, "Invalid email or password")
-    return {"access_token": create_token(user.id), "token_type": "bearer"}
+    return {"access_token": create_token(user.id), "token_type": "bearer",
+            "role": user.role}

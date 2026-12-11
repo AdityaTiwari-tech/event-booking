@@ -24,6 +24,7 @@ def test_login_returns_token(client):
     res = client.post(LOGIN, json=USER)
     assert res.status_code == 200
     assert res.json()["access_token"]
+    assert res.json()["role"] == "user"
 
 
 def test_wrong_password_is_rejected(client):
